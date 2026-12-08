@@ -49,10 +49,14 @@ var NewHTTPClient = network.NewPrivateNetworkHTTPClient
 // gossip hook — none of that lives here. SyncFromURL is the pure
 // "URL → DB → memory" step.
 func (s *Store) SyncFromURL(ctx context.Context) error {
+	source := s.URL()
+	if !SourceEnabled(source) {
+		return nil
+	}
 	// Only the fetch is bounded so a hung URL cannot starve the DB fallback below.
 	fetchCtx, cancel := context.WithTimeout(ctx, pricingFetchTimeout)
 	pricingData, err := withRetries(fetchCtx, urlFetchMaxRetries, urlFetchMaxBackoff, func() (map[string]Entry, error) {
-		return s.loadPricingFromURL(fetchCtx)
+		return s.loadPricingFromURL(fetchCtx, source)
 	})
 	cancel()
 	if err != nil {
@@ -231,8 +235,12 @@ func (s *Store) LoadFromDB(ctx context.Context) error {
 // LoadFromURLIntoMemory loads pricing from the URL directly into memory
 // (no DB). Used when the composer was built without a config store.
 func (s *Store) LoadFromURLIntoMemory(ctx context.Context) error {
+	source := s.URL()
+	if !SourceEnabled(source) {
+		return nil
+	}
 	pricingData, err := withRetries(ctx, urlFetchMaxRetries, urlFetchMaxBackoff, func() (map[string]Entry, error) {
-		return s.loadPricingFromURL(ctx)
+		return s.loadPricingFromURL(ctx, source)
 	})
 	if err != nil {
 		return fmt.Errorf("failed to load pricing data from URL: %w", err)
@@ -278,11 +286,7 @@ func FilePathFromURL(parsed *url.URL) string {
 
 // loadPricingFromURL fetches and parses the pricing datasheet at the
 // configured URL. Honors ctx for cancellation.
-func (s *Store) loadPricingFromURL(ctx context.Context) (map[string]Entry, error) {
-	s.syncCfgMu.RLock()
-	rawURL := s.url
-	s.syncCfgMu.RUnlock()
-
+func (s *Store) loadPricingFromURL(ctx context.Context, rawURL string) (map[string]Entry, error) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse pricing URL: %w", err)

@@ -376905,6 +376905,103 @@
           }
         }
       ]
+    },
+    {
+      "name": "428. Offline gateway RSS",
+      "description": "Run against an isolated gateway with BIFROST_OFFLINE_MODE=true, offline_mode_test=1 and a disposable admin Basic credential. The two management routes must report disabled news even when news defaults to enabled in the store.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get('offline_mode_test') !== '1') {",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Offline-mode RSS settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"RSS is disabled in offline mode\", function () {",
+                  "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+                  "  var body = pm.response.json();",
+                  "  pm.expect(body.enabled).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Basic {{offlineAdminBasic}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/rss/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rss",
+                "settings"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Offline-mode RSS items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"RSS is disabled in offline mode\", function () {",
+                  "  pm.expect(pm.response.code, pm.response.text()).to.equal(200);",
+                  "  var body = pm.response.json();",
+                  "  pm.expect(body.enabled).to.equal(false);",
+                  "  pm.expect(body.items).to.deep.equal([]);",
+                  "  pm.expect(body.errors).to.deep.equal([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Basic {{offlineAdminBasic}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/rss/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "rss",
+                "items"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

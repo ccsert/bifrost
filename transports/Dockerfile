@@ -27,12 +27,14 @@
   # Set environment for CGO-enabled build (required for go-sqlite3)
   ENV CGO_ENABLED=1 GOOS=linux
 
+  COPY framework/go.mod framework/go.sum /framework/
   COPY transports/go.mod transports/go.sum ./
   RUN ls
   RUN cat go.mod
   RUN go mod download
 
   # Copy source code and dependencies
+  COPY framework/ /framework/
   COPY transports/ ./
 
   COPY --from=ui-builder /app/out ./bifrost-http/ui

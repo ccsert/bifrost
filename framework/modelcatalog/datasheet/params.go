@@ -58,6 +58,10 @@ func (s *Store) LoadModelParamsFromDB(ctx context.Context) (int, error) {
 // persists to DB (when configStore != nil), and refreshes the in-memory
 // indexes. On URL failure it falls back to DB records when any exist.
 func (s *Store) SyncModelParamsFromURL(ctx context.Context) error {
+	source := s.ModelParametersURL()
+	if !SourceEnabled(source) {
+		return nil
+	}
 	if s.logger != nil {
 		s.logger.Debug("starting model parameters synchronization")
 	}
@@ -65,7 +69,7 @@ func (s *Store) SyncModelParamsFromURL(ctx context.Context) error {
 	// Only the fetch is bounded so a hung URL cannot starve the DB fallback below.
 	fetchCtx, cancel := context.WithTimeout(ctx, paramsFetchTimeout)
 	paramsData, err := withRetries(fetchCtx, urlFetchMaxRetries, urlFetchMaxBackoff, func() (map[string]json.RawMessage, error) {
-		return s.loadModelParametersFromURL(fetchCtx)
+		return s.loadModelParametersFromURL(fetchCtx, source)
 	})
 	cancel()
 	if err != nil {
@@ -145,8 +149,12 @@ func (s *Store) SyncModelParamsFromURL(ctx context.Context) error {
 // LoadModelParamsFromURLIntoMemory fetches model parameters from the URL and
 // applies them in-memory only. Used when there's no config store.
 func (s *Store) LoadModelParamsFromURLIntoMemory(ctx context.Context) error {
+	source := s.ModelParametersURL()
+	if !SourceEnabled(source) {
+		return nil
+	}
 	paramsData, err := withRetries(ctx, urlFetchMaxRetries, urlFetchMaxBackoff, func() (map[string]json.RawMessage, error) {
-		return s.loadModelParametersFromURL(ctx)
+		return s.loadModelParametersFromURL(ctx, source)
 	})
 	if err != nil {
 		return fmt.Errorf("failed to load model parameters from URL: %w", err)
@@ -159,11 +167,7 @@ func (s *Store) LoadModelParamsFromURLIntoMemory(ctx context.Context) error {
 
 // loadModelParametersFromURL fetches and parses the model parameters
 // datasheet at the configured URL.
-func (s *Store) loadModelParametersFromURL(ctx context.Context) (map[string]json.RawMessage, error) {
-	s.syncCfgMu.RLock()
-	rawURL := s.modelParametersURL
-	s.syncCfgMu.RUnlock()
-
+func (s *Store) loadModelParametersFromURL(ctx context.Context, rawURL string) (map[string]json.RawMessage, error) {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse model parameters URL: %w", err)

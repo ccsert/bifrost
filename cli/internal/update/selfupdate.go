@@ -16,6 +16,9 @@ import (
 
 // RunSelfUpdate downloads and replaces the current binary with the latest version.
 func RunSelfUpdate(currentVersion string) error {
+	if envSet("BIFROST_OFFLINE_MODE") {
+		return fmt.Errorf("self-update is disabled in offline mode")
+	}
 	fmt.Println("Checking latest bifrost version...")
 	latest, err := fetchLatestVersion()
 	if err != nil {

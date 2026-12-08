@@ -6,6 +6,12 @@ import (
 	"strings"
 )
 
+// OfflineMode reports whether optional network-backed features should be disabled.
+func OfflineMode() bool {
+	v := strings.TrimSpace(os.Getenv("BIFROST_OFFLINE_MODE"))
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
 // ProcessEnvValue processes a value that might be an environment variable reference
 func ProcessEnvValue(value string) (string, error) {
 	v := strings.TrimSpace(value)

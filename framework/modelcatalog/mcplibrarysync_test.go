@@ -314,6 +314,7 @@ func TestSyncMCPLibraryDoesNotRetryPermanentErrors(t *testing.T) {
 // entries failing the publish API's connection and auth checks are skipped
 // while the valid ones sync.
 func TestSyncMCPLibrarySkipsEntriesThePublishAPIRejects(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "true")
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "servers.json")
 	payload := `{"servers":[
@@ -347,4 +348,19 @@ func TestSyncMCPLibrarySkipsEntriesThePublishAPIRejects(t *testing.T) {
 		names = append(names, e.Name)
 	}
 	require.Equal(t, []string{"Valid HTTP", "Valid STDIO"}, names)
+}
+
+func TestOfflineModeSkipsRemoteMCPLibrarySync(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "true")
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+
+	count, err := SyncMCPLibrary(t.Context(), server.URL, nil)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	require.Zero(t, hits.Load())
 }

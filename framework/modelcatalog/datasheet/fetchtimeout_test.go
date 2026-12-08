@@ -87,11 +87,11 @@ func TestLoadFromURLRefusesRedirectToLinkLocal(t *testing.T) {
 	defer redirect.Close()
 	store := New(nil, bifrost.NewDefaultLogger(schemas.LogLevelError), Config{URL: redirect.URL, ModelParametersURL: redirect.URL})
 
-	_, err := store.loadPricingFromURL(context.Background())
+	_, err := store.loadPricingFromURL(context.Background(), store.URL())
 	if err == nil || !strings.Contains(err.Error(), "link-local") {
 		t.Fatalf("pricing: expected link-local refusal, got %v", err)
 	}
-	_, err = store.loadModelParametersFromURL(context.Background())
+	_, err = store.loadModelParametersFromURL(context.Background(), store.ModelParametersURL())
 	if err == nil || !strings.Contains(err.Error(), "link-local") {
 		t.Fatalf("model parameters: expected link-local refusal, got %v", err)
 	}

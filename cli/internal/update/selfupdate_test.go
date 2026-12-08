@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
+
+	"github.com/maximhq/bifrost/cli/internal/config"
 )
 
 func setTestHome(t *testing.T, home string) {
@@ -107,5 +110,35 @@ func TestStageUpdateBinaryCopiesIntoTargetDirectory(t *testing.T) {
 		t.Fatalf("read staged file: %v", err)
 	} else if string(got) != "new-binary" {
 		t.Fatalf("staged file contents = %q, want %q", string(got), "new-binary")
+	}
+}
+
+func TestUpdateCheckCanBeDisabled(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := config.SaveState(statePath, &config.State{
+		LastVersionCheck: time.Now().Unix(),
+		LastKnownVersion: "v2.0.0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, flag := range []string{"BIFROST_OFFLINE_MODE", "BIFROST_DISABLE_UPDATE_CHECK", "BIFROST_NO_UPDATE_CHECK"} {
+		t.Setenv(flag, "")
+		t.Run(flag, func(t *testing.T) {
+			t.Setenv(flag, "1")
+			if result := <-CheckInBackground("v1.0.0", statePath); result != nil {
+				t.Errorf("update check returned a result with %s enabled", flag)
+			}
+		})
+	}
+	if result := <-CheckInBackground("v1.0.0", statePath); result == nil || !result.UpdateAvailable {
+		t.Error("update check did not return the cached newer version with the switches unset")
+	}
+}
+
+func TestOfflineSelfUpdateReturnsBeforeFetching(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "true")
+	if err := RunSelfUpdate("v1.0.0"); err == nil || err.Error() != "self-update is disabled in offline mode" {
+		t.Fatalf("expected offline error, got %v", err)
 	}
 }

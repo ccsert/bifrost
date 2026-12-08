@@ -161,6 +161,9 @@ func Init(ctx context.Context, config *Config, configStore configstore.ConfigSto
 				pricingErr = fmt.Errorf("failed to load initial pricing data: %w", err)
 				return
 			}
+			if !datasheet.SourceEnabled(mc.datasheet.URL()) {
+				return
+			}
 			if mc.hasPricingData() {
 				logger.Info("existing pricing data found in database, syncing from URL in background")
 				mc.wg.Add(1)
@@ -189,6 +192,9 @@ func Init(ctx context.Context, config *Config, configStore configstore.ConfigSto
 			n, err := mc.datasheet.LoadModelParamsFromDB(ctx)
 			if err != nil {
 				paramsErr = fmt.Errorf("failed to load initial model parameters: %w", err)
+				return
+			}
+			if !datasheet.SourceEnabled(mc.datasheet.ModelParametersURL()) {
 				return
 			}
 			if n > 0 {
@@ -237,6 +243,8 @@ func Init(ctx context.Context, config *Config, configStore configstore.ConfigSto
 			// endpoint that is unreachable by design. Whatever is already in the
 			// DB stays served, and a force-sync from the UI still works.
 			logger.Info("MCP library sync is disabled (mcp_library_sync_interval=0), skipping startup sync")
+		case !datasheet.SourceEnabled(mcpLibraryURL):
+			// Offline mode retains the existing library rows.
 		case hasMCPLibraryData:
 			logger.Info("existing MCP library data found in database, syncing from URL in background")
 			mc.wg.Add(1)
@@ -474,7 +482,9 @@ func (mc *ModelCatalog) syncWorker(ctx context.Context) {
 }
 
 func (mc *ModelCatalog) syncTick(ctx context.Context) {
-	pricingDue := time.Since(mc.datasheet.LastSyncedAt()) >= mc.datasheet.SyncInterval()
+	pricingEnabled := datasheet.SourceEnabled(mc.datasheet.URL())
+	paramsEnabled := datasheet.SourceEnabled(mc.datasheet.ModelParametersURL())
+	pricingDue := (pricingEnabled || paramsEnabled) && time.Since(mc.datasheet.LastSyncedAt()) >= mc.datasheet.SyncInterval()
 	mcpLibraryDue := mc.isMCPLibrarySyncDue()
 	if !pricingDue && !mcpLibraryDue {
 		return
@@ -531,7 +541,7 @@ func (mc *ModelCatalog) syncTick(ctx context.Context) {
 					if (pricingRan || paramsRan) && mc.afterSyncHook != nil {
 						mc.afterSyncHook(ctx)
 					}
-					if pricingRan && paramsRan {
+					if (pricingRan || !pricingEnabled) && (paramsRan || !paramsEnabled) {
 						mc.datasheet.MarkSynced(time.Now())
 					}
 				}
@@ -576,7 +586,7 @@ func (mc *ModelCatalog) syncGateOpen(ctx context.Context) bool {
 // false when the gate skipped the sync, so callers can tell a skip from a
 // sync that succeeded.
 func (mc *ModelCatalog) runPricingSync(ctx context.Context) (ran bool, err error) {
-	if !mc.syncGateOpen(ctx) {
+	if !datasheet.SourceEnabled(mc.datasheet.URL()) || !mc.syncGateOpen(ctx) {
 		return false, nil
 	}
 	return true, mc.datasheet.SyncFromURL(ctx)
@@ -586,6 +596,9 @@ func (mc *ModelCatalog) runPricingSync(ctx context.Context) (ran bool, err error
 // gateways. ran is false when the gate skips the sync, including after a lock
 // wait, so callers do not publish a skipped update.
 func (mc *ModelCatalog) runParamsSync(ctx context.Context) (ran bool, err error) {
+	if !datasheet.SourceEnabled(mc.datasheet.ModelParametersURL()) {
+		return false, nil
+	}
 	if !mc.syncGateOpen(ctx) {
 		mc.logger.Debug("model parameters sync cancelled by custom gate")
 		return false, nil
@@ -655,8 +668,9 @@ func (mc *ModelCatalog) isMCPLibrarySyncDue() bool {
 	mc.syncMu.RLock()
 	lastSyncedAt := mc.lastMCPLibrarySyncedAt
 	syncInterval := mc.mcpLibrarySyncInterval
+	source := mc.mcpLibraryURL
 	mc.syncMu.RUnlock()
-	return mcpLibrarySyncDue(lastSyncedAt, syncInterval)
+	return datasheet.SourceEnabled(source) && mcpLibrarySyncDue(lastSyncedAt, syncInterval)
 }
 
 // mcpLibrarySyncDue decides whether the background worker should run a catalog

@@ -491,3 +491,25 @@ func TestRSSNewsSwitchStopsFetching(t *testing.T) {
 	require.Len(t, response.Items, 1)
 	require.Equal(t, 1, hits)
 }
+
+func TestRSSOfflineModeDisablesNewsAndFeedProbes(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "true")
+	handler := &RSSFeedsHandler{}
+
+	ctx := rssRequest("", 0)
+	handler.listItems(ctx)
+	require.Equal(t, fasthttp.StatusOK, ctx.Response.StatusCode())
+	require.JSONEq(t, `{"enabled":false,"items":[],"errors":[]}`, string(ctx.Response.Body()))
+
+	for _, handle := range []func(*fasthttp.RequestCtx){handler.getSettings, handler.updateSettings} {
+		ctx = rssRequest(`{"enabled":true}`, 0)
+		handle(ctx)
+		require.Equal(t, fasthttp.StatusOK, ctx.Response.StatusCode())
+		require.JSONEq(t, `{"enabled":false}`, string(ctx.Response.Body()))
+	}
+	for _, handle := range []func(*fasthttp.RequestCtx){handler.createFeed, handler.updateFeed} {
+		ctx = rssRequest("", 1)
+		handle(ctx)
+		require.Equal(t, fasthttp.StatusServiceUnavailable, ctx.Response.StatusCode())
+	}
+}

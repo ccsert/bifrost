@@ -51,7 +51,7 @@ func doCheck(currentVersion, statePath string) *CheckResult {
 	if currentVersion == "dev" || strings.TrimSpace(currentVersion) == "" {
 		return nil
 	}
-	if envSet("BIFROST_NO_UPDATE_CHECK") {
+	if envSet("BIFROST_OFFLINE_MODE") || envSet("BIFROST_DISABLE_UPDATE_CHECK") || envSet("BIFROST_NO_UPDATE_CHECK") {
 		return nil
 	}
 

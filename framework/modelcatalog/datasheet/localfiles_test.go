@@ -2,9 +2,12 @@ package datasheet
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	bifrost "github.com/maximhq/bifrost/core"
@@ -63,6 +66,7 @@ func fileURL(t *testing.T, rel string) string {
 // datasheets at https://getbifrost.ai/datasheet and
 // https://getbifrost.ai/datasheet/model-parameters.
 func TestLoadFromLocalFiles(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "1")
 	logger := bifrost.NewDefaultLogger(schemas.LogLevelWarn)
 	ctx := context.Background()
 
@@ -133,5 +137,40 @@ func TestLoadFromLocalFiles_NeverResolvesHostname(t *testing.T) {
 	}
 	if err := store.LoadModelParamsFromURLIntoMemory(ctx); err != nil {
 		t.Fatalf("model parameters load from file scheme must not require hostname resolution: %v", err)
+	}
+}
+
+func TestOfflineModeKeepsExistingDatasheet(t *testing.T) {
+	t.Setenv("BIFROST_OFFLINE_MODE", "true")
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+
+	ctx := t.Context()
+	store := New(nil, nil, Config{
+		URL:                fileURL(t, "testdata/pricing.json"),
+		ModelParametersURL: fileURL(t, "testdata/model-parameters.json"),
+	})
+	if err := store.LoadFromURLIntoMemory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LoadModelParamsFromURLIntoMemory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store.UpdateSyncConfig(Config{URL: server.URL, ModelParametersURL: server.URL})
+	for _, sync := range []func(context.Context) error{
+		store.SyncFromURL, store.SyncModelParamsFromURL,
+		store.LoadFromURLIntoMemory, store.LoadModelParamsFromURLIntoMemory,
+	} {
+		if err := sync(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hits.Load() != 0 || store.GetPricingEntryForModel("gpt-4o", schemas.OpenAI) == nil ||
+		len(store.GetSupportedParameters("gpt-4o")) == 0 {
+		t.Fatal("offline sync must leave pricing and parameters in memory without fetching")
 	}
 }

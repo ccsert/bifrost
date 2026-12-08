@@ -128,6 +128,10 @@ func SyncMCPLibrary(ctx context.Context, url string, store configstore.ConfigSto
 		url = DefaultMCPLibraryURL
 	}
 
+	if !datasheet.SourceEnabled(url) {
+		return 0, nil
+	}
+
 	// A local catalog file either exists or it does not; retrying with backoff
 	// only adds boot latency on an air-gapped host with a bad path. Retries stay
 	// on the network path where a transient failure is plausible.
@@ -255,6 +259,9 @@ func (mc *ModelCatalog) syncMCPLibraryNow(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	url := mc.getMCPLibraryURL()
+	if !datasheet.SourceEnabled(url) {
+		return 0, nil
+	}
 	count, err := SyncMCPLibrary(ctx, url, mc.configStore)
 	if err != nil {
 		return 0, err

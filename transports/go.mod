@@ -2,6 +2,9 @@ module github.com/maximhq/bifrost/transports/v2
 
 go 1.27.4
 
+// The fork ships its local model catalog and offline runtime configuration.
+replace github.com/maximhq/bifrost/framework => ../framework
+
 require (
 	github.com/a2aproject/a2a-go/v2 v2.8.0
 	github.com/andybalholm/brotli v1.2.8

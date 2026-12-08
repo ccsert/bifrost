@@ -16,6 +16,7 @@ import (
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/configstore"
 	"github.com/maximhq/bifrost/framework/configstore/tables"
+	"github.com/maximhq/bifrost/framework/envutils"
 	"github.com/maximhq/bifrost/framework/rssfeed"
 	"github.com/maximhq/bifrost/transports/v2/bifrost-http/lib"
 	"github.com/valyala/fasthttp"
@@ -115,6 +116,10 @@ type rssFeedUpdateRequest struct {
 }
 
 func (h *RSSFeedsHandler) createFeed(ctx *fasthttp.RequestCtx) {
+	if envutils.OfflineMode() {
+		SendError(ctx, fasthttp.StatusServiceUnavailable, "RSS feed validation is disabled in offline mode")
+		return
+	}
 	if h.store == nil {
 		SendError(ctx, fasthttp.StatusServiceUnavailable, errRSSFeedsUnavailable.Error())
 		return
@@ -157,6 +162,10 @@ func (h *RSSFeedsHandler) createFeed(ctx *fasthttp.RequestCtx) {
 }
 
 func (h *RSSFeedsHandler) updateFeed(ctx *fasthttp.RequestCtx) {
+	if envutils.OfflineMode() {
+		SendError(ctx, fasthttp.StatusServiceUnavailable, "RSS feed validation is disabled in offline mode")
+		return
+	}
 	if h.store == nil {
 		SendError(ctx, fasthttp.StatusServiceUnavailable, errRSSFeedsUnavailable.Error())
 		return
@@ -287,6 +296,10 @@ type rssSettingsUpdateRequest struct {
 }
 
 func (h *RSSFeedsHandler) getSettings(ctx *fasthttp.RequestCtx) {
+	if envutils.OfflineMode() {
+		SendJSON(ctx, rssSettings{Enabled: false})
+		return
+	}
 	if h.store == nil {
 		SendError(ctx, fasthttp.StatusServiceUnavailable, errRSSFeedsUnavailable.Error())
 		return
@@ -304,6 +317,10 @@ func (h *RSSFeedsHandler) getSettings(ctx *fasthttp.RequestCtx) {
 // listItems fetches nothing and the dashboard hides the News tab for everyone;
 // feed configuration is kept, so turning it back on restores the same sources.
 func (h *RSSFeedsHandler) updateSettings(ctx *fasthttp.RequestCtx) {
+	if envutils.OfflineMode() {
+		SendJSON(ctx, rssSettings{Enabled: false})
+		return
+	}
 	if h.store == nil {
 		SendError(ctx, fasthttp.StatusServiceUnavailable, errRSSFeedsUnavailable.Error())
 		return
@@ -325,6 +342,10 @@ func (h *RSSFeedsHandler) updateSettings(ctx *fasthttp.RequestCtx) {
 // cache and merges the results newest first. A feed that fails contributes an
 // entry to errors instead of failing the response.
 func (h *RSSFeedsHandler) listItems(ctx *fasthttp.RequestCtx) {
+	if envutils.OfflineMode() {
+		SendJSON(ctx, rssItemsResponse{Items: []RSSItem{}, Errors: []rssFeedError{}})
+		return
+	}
 	if h.store == nil {
 		SendError(ctx, fasthttp.StatusServiceUnavailable, errRSSFeedsUnavailable.Error())
 		return

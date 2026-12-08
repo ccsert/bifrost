@@ -2,6 +2,7 @@ package datasheet
 
 import (
 	"encoding/json"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/configstore"
 	configstoreTables "github.com/maximhq/bifrost/framework/configstore/tables"
+	"github.com/maximhq/bifrost/framework/envutils"
 )
 
 // Defaults for sync configuration and timeouts. Exposed so the composer can
@@ -155,6 +157,15 @@ func (s *Store) ModelParametersURL() string {
 	s.syncCfgMu.RLock()
 	defer s.syncCfgMu.RUnlock()
 	return s.modelParametersURL
+}
+
+// SourceEnabled reports whether a catalog source may be fetched.
+func SourceEnabled(rawURL string) bool {
+	if !envutils.OfflineMode() {
+		return true
+	}
+	parsed, err := url.Parse(rawURL)
+	return err == nil && parsed.Scheme == "file"
 }
 
 // SyncInterval returns the minimum elapsed time between background syncs.
