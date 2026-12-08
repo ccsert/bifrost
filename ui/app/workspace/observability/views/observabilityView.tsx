@@ -1,3 +1,4 @@
+import { IS_FORK_UI } from "@/lib/constants/config";
 import FullPageLoader from "@/components/fullPageLoader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -112,7 +113,10 @@ export default function ObservabilityView() {
 	const { resolvedTheme } = useTheme();
 	const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
-	const supportedPlatforms = useMemo(() => supportedPlatformsList(resolvedTheme || "light"), [resolvedTheme]);
+	const supportedPlatforms = useMemo(() => {
+		const platforms = supportedPlatformsList(resolvedTheme || "light");
+		return IS_FORK_UI ? platforms.filter(({ id }) => id === "otel" || id === "prometheus") : platforms;
+	}, [resolvedTheme]);
 
 	// Map UI tab IDs to actual plugin names (prometheus tab uses telemetry plugin)
 	const getPluginNameForTab = (tabId: string) => (tabId === "prometheus" ? "telemetry" : tabId);

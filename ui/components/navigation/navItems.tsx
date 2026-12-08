@@ -59,7 +59,7 @@ import {
 
 import { WarpIcon } from "@/components/ui/icons";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { IS_ENTERPRISE } from "@/lib/constants/config";
+import { IS_ENTERPRISE, IS_FORK_UI } from "@/lib/constants/config";
 import { FEATURE_FLAGS } from "@/lib/constants/featureFlags";
 import { useGetCoreConfigQuery } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -178,9 +178,9 @@ export function useNavItems(): NavItem[] {
 	const { data: coreConfig } = useGetCoreConfigQuery({});
 	const isDbConnected = coreConfig?.is_db_connected ?? false;
 
-	const items = useMemo(
+	const items = useMemo<NavItem[]>(
 		() => [
-			...(IS_ENTERPRISE
+			...(IS_ENTERPRISE || IS_FORK_UI
 				? [
 						{
 							id: "home",
@@ -545,7 +545,7 @@ export function useNavItems(): NavItem[] {
 						id: "governance.rbac",
 						title: t("nav.rolesPermissions"),
 						url: "/workspace/governance/rbac",
-						enterpriseOnly: true,
+						enterpriseOnly: !IS_FORK_UI,
 						icon: UserRoundCheck,
 						hasAccess: hasRbacAccess,
 					},
@@ -553,7 +553,7 @@ export function useNavItems(): NavItem[] {
 						id: "governance.access-profiles",
 						title: t("nav.accessProfiles"),
 						url: "/workspace/governance/access-profiles",
-						enterpriseOnly: true,
+						enterpriseOnly: !IS_FORK_UI,
 						icon: ShieldCheck,
 						hasAccess: hasAccessProfilesAccess,
 					},
@@ -561,16 +561,27 @@ export function useNavItems(): NavItem[] {
 						id: "governance.projects",
 						title: t("nav.projects"),
 						url: "/workspace/governance/projects",
-						enterpriseOnly: true,
+						enterpriseOnly: !IS_FORK_UI,
 						icon: SquareKanban,
 						description: t("navDesc.projects"),
 						hasAccess: hasProjectsAccess,
 					},
+					...(IS_FORK_UI
+						? [
+								{
+									id: "governance.approvals",
+									title: t("nav.approvals"),
+									url: "/workspace/governance/approvals",
+									icon: Gavel,
+									hasAccess: hasAnyGovernanceAccess,
+								},
+							]
+						: []),
 					{
 						id: "governance.audit-logs",
 						title: t("nav.auditLogs"),
 						url: "/workspace/audit-logs",
-						enterpriseOnly: true,
+						enterpriseOnly: !IS_FORK_UI,
 						icon: ScrollText,
 						hasAccess: hasAuditLogsAccess,
 					},
@@ -919,5 +930,10 @@ export function useNavItems(): NavItem[] {
 		],
 	);
 
-	return items;
+	return useMemo(() => {
+		if (!IS_FORK_UI) return items;
+		return items
+			.filter((item) => !item.enterpriseOnly)
+			.map((item) => (item.subItems ? { ...item, subItems: item.subItems.filter((subItem) => !subItem.enterpriseOnly) } : item));
+	}, [items]);
 }

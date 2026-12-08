@@ -40,7 +40,7 @@ export const resources = {
 type Catalog = Record<string, unknown>;
 
 // Every other language is a separate chunk per namespace, fetched on first use.
-const catalogLoaders = import.meta.glob<Catalog>(["/locales/*/*.json", "@enterprise/locales/*/*.json", "!**/en/*.json"], {
+const catalogLoaders = import.meta.glob<Catalog>(["/locales/*/*.json", "/app/enterprise/locales/*/*.json", "!**/en/*.json"], {
 	import: "default",
 });
 

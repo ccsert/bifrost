@@ -9,6 +9,7 @@ import { renderBuiltUrl } from "./lib/utils/builtUrl";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isEnterpriseBuild = fs.existsSync(path.join(__dirname, "app", "enterprise"));
+const isForkUI = fs.existsSync(path.join(__dirname, "app", "enterprise", "fork-ui.ts"));
 
 export default defineConfig({
 	plugins: [
@@ -34,19 +35,13 @@ export default defineConfig({
 		// keeps module resolution rooted here so deps like zod / @phosphor-icons/react
 		// resolve against this ui/node_modules rather than the symlink target's tree.
 		preserveSymlinks: true,
-		alias: {
-			"@": path.resolve(__dirname),
-			"@enterprise": isEnterpriseBuild
-				? path.resolve(__dirname, "app", "enterprise")
-				: path.resolve(__dirname, "app", "_fallbacks", "enterprise"),
-			"@schemas": isEnterpriseBuild
-				? path.resolve(__dirname, "app", "enterprise", "lib", "schemas")
-				: path.resolve(__dirname, "app", "_fallbacks", "enterprise", "lib", "schemas"),
-		},
+		// Resolve the custom slot first and reuse the OSS contracts for missing modules.
+		tsconfigPaths: true,
 	},
 	define: {
 		"process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? "production"),
 		"process.env.BIFROST_IS_ENTERPRISE": JSON.stringify(isEnterpriseBuild ? "true" : "false"),
+		"process.env.BIFROST_IS_FORK_UI": JSON.stringify(isForkUI ? "true" : "false"),
 		"process.env.BIFROST_DISABLE_PROFILER": JSON.stringify(process.env.BIFROST_DISABLE_PROFILER ?? ""),
 		"process.env.BIFROST_ENTERPRISE_TRIAL_EXPIRY": JSON.stringify(process.env.ENTERPRISE_TRIAL_EXPIRY ?? ""),
 		"process.env.BIFROST_PORT": JSON.stringify(process.env.BIFROST_PORT ?? ""),

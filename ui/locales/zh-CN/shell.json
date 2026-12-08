@@ -174,6 +174,11 @@
 		"skills": "管理技能和市场设置",
 		"skillsSettings": "技能市场配置"
 	},
+	"moduleStatus": {
+		"unavailableTitle": "功能暂不可用",
+		"planned": "此模块计划在后续版本开放。",
+		"unavailable": "此版本暂未提供该功能。"
+	},
 	"home": {
 		"unlockTitle": "解锁你的个人主页",
 		"unlockDescription": "此功能属于 Bifrost 企业版许可证。主页会向每位用户展示自己的用量、密钥、预算和访问权限。"

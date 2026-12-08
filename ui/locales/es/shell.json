@@ -174,6 +174,11 @@
 		"skills": "Administra skills y los ajustes del marketplace",
 		"skillsSettings": "Configuración del marketplace de skills"
 	},
+	"moduleStatus": {
+		"unavailableTitle": "Función no disponible",
+		"planned": "Este módulo está previsto para una versión futura.",
+		"unavailable": "Esta función no está disponible en esta versión."
+	},
 	"home": {
 		"unlockTitle": "Desbloquea tu página de inicio personal",
 		"unlockDescription": "Esta función forma parte de la licencia empresarial de Bifrost. Inicio muestra a cada usuario su propio uso, claves, presupuestos y acceso."

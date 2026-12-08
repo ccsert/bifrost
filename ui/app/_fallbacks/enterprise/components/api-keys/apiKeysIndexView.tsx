@@ -4,10 +4,9 @@ import { useGetCoreConfigQuery } from "@/lib/store";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { getExampleBaseUrl } from "@/lib/utils/port";
 import { Link } from "@tanstack/react-router";
-import { Copy, InfoIcon, KeyRound } from "lucide-react";
+import { Copy, InfoIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import ContactUsView from "../views/contactUsView";
 
 export default function APIKeysView() {
 	const { t } = useTranslation("config");
@@ -88,14 +87,6 @@ curl --location '${getExampleBaseUrl()}/v1/chat/completions'
 					)}
 				</AlertDescription>
 			</Alert>
-
-			<ContactUsView
-				className="mt-4 rounded-md border px-3 py-8"
-				icon={<KeyRound size={48} />}
-				title={t("enterprise.apiKeysTitle")}
-				description={t("enterprise.apiKeysDescription")}
-				readmeLink="https://docs.getbifrost.io/enterprise/api-keys"
-			/>
 		</div>
 	);
 }
